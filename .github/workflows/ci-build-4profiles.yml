@@ -35,12 +35,16 @@ jobs:
         run: |
           echo "CONFIG_TARGET_rtl9617c=y" >> .config
           echo "CONFIG_TARGET_rtl9617c_generic=y" >> .config
+          echo "CONFIG_TARGET_MULTI_PROFILE=y" >> .config
           for d in tianyi_tyfza1_2p5g tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic; do
-            echo "CONFIG_TARGET_rtl9617c_generic_DEVICE_$d=y" >> .config
+            echo "CONFIG_TARGET_DEVICE_rtl9617c_generic_DEVICE_$d=y" >> .config
           done
           make defconfig
           echo "--- selected target/devices ---"
-          grep -E "CONFIG_TARGET_rtl9617c|CONFIG_TARGET_PROFILE" .config
+          grep -E "CONFIG_TARGET_rtl9617c|CONFIG_TARGET_MULTI_PROFILE|CONFIG_TARGET_DEVICE_" .config
+          n=$(grep -c "^CONFIG_TARGET_DEVICE_rtl9617c_generic_DEVICE_tianyi_tyfza1.*=y$" .config)
+          echo "device count: $n"
+          test "$n" -eq 4 || { echo "expected 4 devices, got $n"; exit 1; }
 
       - name: Download sources
         run: make -j$(nproc) download V=s 2>&1 | tail -30
@@ -67,8 +71,11 @@ jobs:
         run: |
           echo "=== sysupgrade images ==="
           ls -l bin/targets/rtl9617c/generic/*sysupgrade* 2>/dev/null | awk '{print $5, $9}'
+          n=$(ls bin/targets/rtl9617c/generic/*-squashfs-sysupgrade.itb 2>/dev/null | grep -c tianyi_tyfza1)
+          echo "tyfza1 sysupgrade count: $n"
           echo "=== build.log patch lines ==="
-          grep -iE "esmt-8ca1|403-mtd|Applying.*403" build.log | head -20 || true
+          grep -iE "esmt-8ca1|Applying.*403-mtd" build.log | head -20 || true
+          test "$n" -eq 4 || { echo "expected 4 sysupgrade images, got $n"; exit 1; }
 
       - name: Upload artifacts
         if: always()
